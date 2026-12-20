@@ -63,6 +63,8 @@ def pchip_mae(setn, lengths_true):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", default=os.path.join(C.OUT, "seeds_summary.csv"))
+    ap.add_argument("--splits", nargs="+", choices=("val", "test", "test_hard"),
+                    help="Read only dumps from the listed splits. Default: all available dumps.")
     a = ap.parse_args()
     if not os.path.isdir(SEED_DIR):
         raise SystemExit(f"нет {SEED_DIR} — сначала этапы seeds/stations")
@@ -75,6 +77,8 @@ def main():
         if not g:
             continue
         model, seed, setn = g["model"], int(g["seed"]), g["set"]
+        if a.splits is not None and C.parse_setname(setn)[1] not in a.splits:
+            continue
         with np.load(os.path.join(SEED_DIR, f), allow_pickle=False) as d:
             by_L = mae_by_length(d)
         if setn not in base_cache:

@@ -1,0 +1,31 @@
+{
+ "arch": "saits",
+ "params": 2167946,
+ "steps": 12000,
+ "batch": 8,
+ "accum": 2,
+ "lr": 0.001,
+ "best_val": 2.899930307841103,
+ "scale": [
+  10.525880813598633,
+  9.932985305786133,
+  6.819380760192871
+ ],
+ "channels": 3,
+ "comp": true,
+ "kw": {
+  "d_model": 256,
+  "d_ffn": 512
+ },
+ "patch": 5,
+ "window": 8640,
+ "long_only": false,
+ "code": "HER",
+ "gap_pool_code": "ARS",
+ "cfg": "/mnt/disk10tb/kovalenko/runs/geomag-gap-imputation/20261026-2236_five-seeds/project/models/comp/saits_best.json",
+ "amp": "float32",
+ "seed": 5678,
+ "size": "L",
+ "best_step": 12000,
+ "seconds": 2150
+}
