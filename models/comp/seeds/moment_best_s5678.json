@@ -1,0 +1,28 @@
+{
+ "arch": "moment",
+ "params": 308349448,
+ "steps": 12000,
+ "batch": 8,
+ "accum": 2,
+ "lr": 0.0001,
+ "best_val": 2.8373037971300517,
+ "scale": [
+  26.40625
+ ],
+ "channels": 1,
+ "comp": false,
+ "kw": {
+  "size": "large"
+ },
+ "patch": 5,
+ "window": 8640,
+ "long_only": false,
+ "code": "ARS",
+ "gap_pool_code": "ARS",
+ "cfg": "/mnt/disk10tb/kovalenko/runs/geomag-gap-imputation/20261026-2236_five-seeds/project/models/comp/moment_best.json",
+ "amp": "float32",
+ "seed": 5678,
+ "size": "L",
+ "best_step": 12000,
+ "seconds": 56319
+}

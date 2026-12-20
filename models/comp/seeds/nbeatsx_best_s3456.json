@@ -1,0 +1,26 @@
+{
+ "arch": "nbeatsx",
+ "params": 512578,
+ "steps": 12000,
+ "batch": 16,
+ "accum": 1,
+ "lr": 0.0003,
+ "best_val": 6.127924658996414,
+ "scale": [
+  26.40625
+ ],
+ "channels": 1,
+ "comp": false,
+ "kw": {},
+ "patch": 5,
+ "window": 8640,
+ "long_only": false,
+ "code": "ARS",
+ "gap_pool_code": "ARS",
+ "cfg": "/mnt/disk10tb/kovalenko/runs/geomag-gap-imputation/20261026-2236_five-seeds/project/models/comp/nbeatsx_best.json",
+ "amp": "float32",
+ "seed": 3456,
+ "size": "M",
+ "best_step": 8500,
+ "seconds": 355
+}

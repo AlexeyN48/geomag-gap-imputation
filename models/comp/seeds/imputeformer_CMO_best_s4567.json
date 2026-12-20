@@ -1,0 +1,26 @@
+{
+ "arch": "imputeformer",
+ "params": 536261,
+ "steps": 12000,
+ "batch": 8,
+ "accum": 2,
+ "lr": 0.003,
+ "best_val": 23.675021268799323,
+ "scale": [
+  131.62890625
+ ],
+ "channels": 1,
+ "comp": false,
+ "kw": {},
+ "patch": 5,
+ "window": 8640,
+ "long_only": false,
+ "code": "CMO",
+ "gap_pool_code": "ARS",
+ "cfg": "/mnt/disk10tb/kovalenko/runs/geomag-gap-imputation/20261026-2236_five-seeds/project/models/comp/imputeformer_best.json",
+ "amp": "float32",
+ "seed": 4567,
+ "size": "M",
+ "best_step": 7000,
+ "seconds": 1976
+}

@@ -1,0 +1,26 @@
+{
+ "arch": "moment",
+ "params": 84967304,
+ "steps": 12000,
+ "batch": 8,
+ "accum": 2,
+ "lr": 1e-05,
+ "best_val": 5.1351686377055525,
+ "scale": [
+  26.40625
+ ],
+ "channels": 1,
+ "comp": false,
+ "kw": {},
+ "patch": 5,
+ "window": 8640,
+ "long_only": false,
+ "code": "ARS",
+ "gap_pool_code": "ARS",
+ "cfg": null,
+ "amp": "float32",
+ "seed": 1234,
+ "size": "M",
+ "best_step": 11000,
+ "seconds": 18196
+}
