@@ -612,7 +612,13 @@ def save(path, net, name, scale, kw, step, val):
 
 
 def load(path, device="cpu"):
-    ck = torch.load(path, map_location=device, weights_only=False)
+    if os.environ.get("IGF_WEIGHTS_ONLY") == "1":
+        # XYZ checkpoints represent the normalization scale as a float32 ndarray.
+        allowed = [np.ndarray, np.dtype, np.dtypes.Float32DType, np._core.multiarray._reconstruct]
+        with torch.serialization.safe_globals(allowed):
+            ck = torch.load(path, map_location="cpu", weights_only=True)
+    else:
+        ck = torch.load(path, map_location=device, weights_only=False)
     if "W" in ck:
         C.W = int(ck["W"])          # окно оценки = окно обучения
     set_channels(int(ck.get("NCH", 1)))   # каналы оценки = каналы обучения

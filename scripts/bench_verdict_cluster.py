@@ -19,11 +19,13 @@ r"""Вердикты утверждений У16–У24 (PROTOCOL.md, разде
 тестовым годам — по правилу раздела 5: подтверждено в обоих — подтверждено;
 опровергнуто в обоих — опровергнуто; подтверждено в одном и опровергнуто в
 другом — «зависит от обстановки»; «не доказано» хотя бы в одном — «не доказано».
+Если отсутствуют обязательные строки или запуски, итог откладывается до получения данных.
 """
 import os
 import re
 import csv
 import argparse
+import math
 
 import bench_common as C
 
@@ -32,6 +34,7 @@ NETS = ["unet", "saits", "timesnet", "imputeformer", "moment"]
 INPUTS = ["F", "XYZ"]
 SHORT, LONG, ALL = "≤120 мин", ">1000 мин", "все длины"
 OK, BAD, UNPROVEN = "подтверждено", "опровергнуто", "не доказано"
+INCOMPLETE = "недостаточно данных"
 
 
 def load(path):
@@ -40,7 +43,17 @@ def load(path):
         return None
     with open(path, encoding="utf-8", newline="") as f:
         return {(r["subset"], r["station"], r["input"], r["a"], r["b"], r["group"]): r
-                for r in csv.DictReader(f)}
+                for r in csv.DictReader(f) if complete_interval(r)}
+
+
+def complete_interval(r):
+    for side in ("a", "b"):
+        expected = 1 if r[side] in ("seadec", "pchip") else len(C.SEEDS)
+        if r["seeds_" + side] != str(expected):
+            return False
+    if r["verdict"] not in ("a лучше", "b лучше", "не различимы"):
+        return False
+    return all(r[k] and math.isfinite(float(r[k])) for k in ("ci95_lo", "ci95_hi"))
 
 
 def table_path(split, stations=None, subset="all"):
@@ -54,8 +67,11 @@ def row(t, subset, st, inp, a, b, group):
 
 
 def check(items, want):
-    """items — [(метка, строка или None)]; want(строка) -> bool. Возвращает (исход, нарушения, всего)."""
-    bad = [lab for lab, r in items if r is None or not want(r)]
+    """Сначала проверяет полноту сравнения, затем применяет критерий к каждой строке."""
+    missing = [label for label, value in items if value is None]
+    if missing:
+        return INCOMPLETE, missing, len(items)
+    bad = [label for label, value in items if not want(label, value)]
     return (OK if not bad else BAD), bad, len(items)
 
 
@@ -67,21 +83,19 @@ def U16(ars):
                             (2880, "a"), (4320, "a")]:
                 items.append(((n, inp, L, side),
                               row(ars, "all", "ARS", inp, f"{n}_local", "seadec", str(L))))
-    bad = [lab for lab, r in items
-           if r is None or r["verdict"] != ("b лучше" if lab[3] == "b" else "a лучше")]
-    return (OK if not bad else BAD), bad, len(items)
+    return check(items, lambda label, r: r["verdict"] == f"{label[3]} лучше")
 
 
 def U17(st):
     return check([((n, c, i), row(st, "all", c, i, f"{n}_local", "seadec", LONG))
                   for n in NETS for c in STATIONS for i in INPUTS],
-                 lambda r: r["verdict"] == "a лучше")
+                 lambda _, r: r["verdict"] == "a лучше")
 
 
 def U18(st):
     return check([((n, c, i), row(st, "all", c, i, f"{n}_local", "seadec", SHORT))
                   for n in NETS for c in STATIONS for i in INPUTS],
-                 lambda r: r["verdict"] == "b лучше")
+                 lambda _, r: r["verdict"] == "b лучше")
 
 
 def U19(st):
@@ -91,44 +105,30 @@ def U19(st):
             if c in ("WNG", "HER"):
                 continue                      # ±3 %: утверждением не является
             items.append(((c, i), row(st, "all", c, i, "unet_local", "seadec", ALL)))
-    bad = []
-    for (c, i), r in items:
-        if r is None:
-            bad.append((c, i)); continue
-        if c == "CMO" and r["verdict"] != "a лучше":
-            bad.append((c, i))
-        if c in ("KAK", "HUA") and r["verdict"] == "a лучше":
-            bad.append((c, i))
-    return (OK if not bad else BAD), bad, len(items)
+    return check(items, lambda label, r: (r["verdict"] == "a лучше") == (label[0] == "CMO"))
 
 
 def U20(st):
-    items, bad = [], []
-    for c in STATIONS:
-        r = row(st, "all", c, "F", "seadec", "pchip", LONG)
-        items.append(c)
-        if r is None:
-            bad.append(c)
-        elif c == "CMO" and not float(r["ci95_hi"]) < 15:
-            bad.append(c)
-        elif c != "CMO" and not float(r["ci95_lo"]) > 25:
-            bad.append(c)
-    return (OK if not bad else BAD), bad, len(items)
+    return check([(c, row(st, "all", c, "F", "seadec", "pchip", LONG)) for c in STATIONS],
+                 lambda c, r: float(r["ci95_hi"]) < 15 if c == "CMO" else float(r["ci95_lo"]) > 25)
 
 
 def U21(st):
     return check([(c, row(st, "all", c, "F", "moment_local", "moment_transfer", ALL))
-                  for c in STATIONS], lambda r: r["verdict"] == "a лучше")
+                  for c in STATIONS], lambda _, r: r["verdict"] == "a лучше")
 
 
 def U22(st):
-    out, bad = [], []
+    out, missing = [], []
     for c in STATIONS:
         r = row(st, "all", c, "F", "moment_local", "unet_local", ALL)
         if r is None:
-            bad.append(c); out.append(BAD); continue
+            missing.append(c)
+            continue
         lo, hi = float(r["ci95_lo"]), float(r["ci95_hi"])
         out.append(OK if (lo > -5 and hi < 5) else BAD if (lo > 5 or hi < -5) else UNPROVEN)
+    if missing:
+        return INCOMPLETE, missing, len(STATIONS)
     if BAD in out:
         return BAD, [c for c, o in zip(STATIONS, out) if o == BAD], len(out)
     if UNPROVEN in out:
@@ -138,15 +138,15 @@ def U22(st):
 
 def U23(ars_act):
     return check([((n, L), row(ars_act, "act", "ARS", "F", f"{n}_local", "seadec", str(L)))
-                  for n in NETS for L in (1440, 4320)], lambda r: r["verdict"] == "a лучше")
+                  for n in NETS for L in (1440, 4320)], lambda _, r: r["verdict"] == "a лучше")
 
 
-def U24(split):
-    p = os.path.join(C.OUT, "seeds_summary.csv")
+def U24(split, summary_path=None):
+    p = summary_path or os.path.join(C.OUT, "seeds_summary.csv")
     if not os.path.exists(p):
         return None
     pat = re.compile(r"^unet(?:_(?P<code>[A-Z]{3}))?_best(?P<x>_xyz)?$")
-    items, bad = {}, []
+    items = {}
     with open(p, encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
             g = pat.match(r["model"])
@@ -156,24 +156,28 @@ def U24(split):
             if r["set"] != C.setname(code, split):
                 continue                      # только своя станция, не перенос
             key = (code, "XYZ" if g["x"] else "F")
-            items[key] = 100 * float(r["std"]) / float(r["mean"])
+            if r["n_seeds"] != str(len(C.SEEDS)) or set((r["seeds"] or "").split()) != set(map(str, C.SEEDS)):
+                continue
+            if not r["std"] or not r["mean"]:
+                continue
+            mean, sd = float(r["mean"]), float(r["std"])
+            if math.isfinite(mean) and mean > 0 and math.isfinite(sd) and sd >= 0:
+                items[key] = 100 * sd / mean
     want = [(c, i) for c in [C.CODE] + STATIONS for i in INPUTS]
-    for k in want:
-        if k not in items or items[k] > 1.5:
-            bad.append(k)
-    return (OK if not bad else BAD), bad, len(want)
+    return check([(k, items.get(k)) for k in want], lambda _, relative_sd: relative_sd <= 1.5)
 
 
 def combine(outs):
     """Итог по нескольким наборам (раздел 5 протокола)."""
-    s = [o for o in outs if o is not None]
-    if not s:
+    if not outs or all(o is None for o in outs):
         return "нет данных"
-    if any(o == UNPROVEN for o in s):
+    if None in outs or INCOMPLETE in outs:
+        return INCOMPLETE
+    if UNPROVEN in outs:
         return UNPROVEN
-    if all(o == OK for o in s):
+    if all(o == OK for o in outs):
         return OK
-    if all(o == BAD for o in s):
+    if all(o == BAD for o in outs):
         return BAD
     return "зависит от обстановки"
 
@@ -191,7 +195,7 @@ CLAIMS = [
 ]
 
 
-def verdicts(split):
+def verdicts(split, summary_path=None):
     st = load(table_path(split))
     ars = load(table_path(split, "ARS"))
     act = load(table_path(split, "ARS", "act"))
@@ -199,14 +203,16 @@ def verdicts(split):
     for code, fn, t in [("У16", U16, ars), ("У17", U17, st), ("У18", U18, st), ("У19", U19, st),
                         ("У20", U20, st), ("У21", U21, st), ("У22", U22, st), ("У23", U23, act)]:
         res[code] = fn(t) if t is not None else None
-    res["У24"] = U24(split)
+    res["У24"] = U24(split, summary_path)
     return res
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--splits", nargs="+", default=["val"])
+    ap.add_argument("--splits", nargs="+", choices=["val", "test", "test_hard"], default=["val"])
     a = ap.parse_args()
+    if len(set(a.splits)) != len(a.splits):
+        ap.error("повтор одного и того же набора в --splits")
     per = {s: verdicts(s) for s in a.splits}
     for code, text in CLAIMS:
         print(f"\n{code}. {text}")
@@ -219,7 +225,8 @@ def main():
                 continue
             outcome, bad, n = r
             outs.append(outcome)
-            extra = f" — нарушений {len(bad)} из {n}: {bad[:6]}" if bad else f" ({n} проверок)"
+            label = "не хватает" if outcome == INCOMPLETE else "нарушений"
+            extra = f" — {label} {len(bad)} из {n}: {bad[:6]}" if bad else f" ({n} проверок)"
             print(f"   {s}: {outcome}{extra}")
         if len(a.splits) > 1:
             print(f"   ИТОГ: {combine(outs)}")
